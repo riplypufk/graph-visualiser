@@ -8,6 +8,9 @@ from typing import Callable
 
 from src.dependencies import PackageInfo, find_package
 
+UNVISITED = 0
+VISITING = 1
+VISITED = 2
 
 class GraphError(Exception):
     pass
@@ -412,3 +415,50 @@ def build_real_dependency_graph(
             selected_packages,
         ),
     )
+
+@dataclass(frozen=True)
+class LoadOrderResult:
+    order: tuple[str, ...]
+    cycles: tuple[tuple[str, str], ...]
+
+
+def get_load_order(
+    graph: DependencyGraph,
+    root_package: str,
+) -> LoadOrderResult:
+    if root_package not in graph.dependencies:
+        raise GraphError(
+            f"Корневой пакет '{root_package}' отсутствует в графе."
+        )
+    state: dict[str, int] = {}
+    order: list[str] = []
+    cycles: list[tuple[str, str]] = []
+    def dfs(package: str) -> None:
+        state[package] = VISITING
+        for dependency in graph.dependencies.get(package, ()):
+            dep_state = state.get(dependency, UNVISITED)
+
+            if dep_state == VISITING:
+                cycles.append((package, dependency))
+            elif dep_state == UNVISITED:
+                dfs(dependency)
+        state[package] = VISITED
+        order.append(package)
+    dfs(root_package)
+    return LoadOrderResult(
+        order=tuple(order),
+        cycles=tuple(cycles),
+    )
+
+def format_load_order(result: LoadOrderResult) -> str:
+    lines = ["Порядок загрузки зависимостей:"]
+
+    for index, package in enumerate(result.order, start=1):
+        lines.append(f"  {index}. {package}")
+
+    if result.cycles:
+        lines.append("Обнаружены циклические зависимости:")
+        for source, target in result.cycles:
+            lines.append(f"  - {source} -> {target}")
+
+    return "\n".join(lines)

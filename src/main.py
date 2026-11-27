@@ -11,7 +11,9 @@ from src.graph import (
     DependencyGraph,
     build_test_graph,
     build_real_dependency_graph,
-    parse_test_repository
+    parse_test_repository,
+    format_load_order,
+    get_load_order,
 )
 from src.dependencies import (
     DependencyError,
@@ -32,6 +34,7 @@ REQUIRED_KEYS = {
     "package_version",
     "graph_image_file",
     "ascii_tree",
+    "load_order"
 }
 
 PACKAGE_PATTERN = r"[A-Za-z0-9+_.-]+"
@@ -46,6 +49,7 @@ class Config:
     package_version: str
     graph_image_file: str
     ascii_tree: bool
+    load_order: bool
 
 
 class ConfigError(Exception):
@@ -210,6 +214,10 @@ def validate_config(data: object, config_dir: Path) -> Config:
             data["ascii_tree"],
             "ascii_tree",
         ),
+        load_order=validate_boolean(
+                    data["load_order"],
+                    "load_order",
+                )
     )
 
 
@@ -284,6 +292,10 @@ def main() -> int:
     try:
         graph = build_dependency_graph(config)
         print_dependency_graph(graph)
+
+        if config.load_order:
+            load_order = get_load_order(graph, config.package_name)
+            print(format_load_order(load_order))
 
     except GraphError as error:
         print(
