@@ -15,6 +15,11 @@ from src.graph import (
     format_load_order,
     get_load_order,
 )
+from src.visualization import (
+    format_ascii_tree,
+    generate_plantuml,
+    save_graph_png,
+)
 from src.dependencies import (
     DependencyError,
     get_direct_dependencies,
@@ -297,11 +302,19 @@ def main() -> int:
             load_order = get_load_order(graph, config.package_name)
             print(format_load_order(load_order))
 
+        plantuml_code = generate_plantuml(graph)
+        print("\nPlantUML:")
+        print(plantuml_code)
+
+        saved_image = save_graph_png(graph, config.graph_image_file)
+        print(f"\nИзображение графа сохранено: {saved_image}")
+
+        if config.ascii_tree:
+            print("\nASCII-дерево зависимостей:")
+            print(format_ascii_tree(graph, config.package_name))
+
     except GraphError as error:
-        print(
-            f"Ошибка построения графа:\n{error}",
-            file=sys.stderr,
-        )
+        print(f"Ошибка графа: {error}", file=sys.stderr)
         return EXIT_GRAPH_ERROR
 
 
